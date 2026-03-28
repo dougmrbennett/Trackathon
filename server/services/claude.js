@@ -2,6 +2,46 @@ const Anthropic = require('@anthropic-ai/sdk');
 
 const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
 
+function parseJSON(text) {
+  // 1. Try to extract from a markdown code block anywhere in the response
+  const codeBlockMatch = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  if (codeBlockMatch) {
+    try {
+      return JSON.parse(codeBlockMatch[1].trim());
+    } catch (e) {
+      // fall through to other strategies
+    }
+  }
+
+  // 2. Try parsing the raw text directly
+  try {
+    return JSON.parse(text);
+  } catch (e) {
+    // fall through
+  }
+
+  // 3. Extract the outermost JSON array or object from the text
+  const arrayMatch = text.match(/(\[[\s\S]*\])/);
+  if (arrayMatch) {
+    try {
+      return JSON.parse(arrayMatch[1]);
+    } catch (e) {
+      // fall through
+    }
+  }
+
+  const objectMatch = text.match(/(\{[\s\S]*\})/);
+  if (objectMatch) {
+    try {
+      return JSON.parse(objectMatch[1]);
+    } catch (e) {
+      // fall through
+    }
+  }
+
+  throw new Error(`Failed to parse JSON from Claude response. Raw text: ${text.slice(0, 200)}`);
+}
+
 async function generateListItems(userGoal) {
   const message = await client.messages.create({
     model: 'claude-sonnet-4-20250514',
@@ -13,9 +53,7 @@ async function generateListItems(userGoal) {
   });
 
   const text = message.content[0].text.trim();
-  // Strip markdown code blocks if present
-  const cleaned = text.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
-  return JSON.parse(cleaned);
+  return parseJSON(text);
 }
 
 async function suggestListMetadata(userGoal) {
@@ -29,8 +67,7 @@ async function suggestListMetadata(userGoal) {
   });
 
   const text = message.content[0].text.trim();
-  const cleaned = text.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
-  return JSON.parse(cleaned);
+  return parseJSON(text);
 }
 
 module.exports = { generateListItems, suggestListMetadata };
