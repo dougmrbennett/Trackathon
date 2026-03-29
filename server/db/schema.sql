@@ -25,8 +25,23 @@ CREATE TABLE IF NOT EXISTS master_list_items (
   lng REAL,
   country TEXT,
   city TEXT,
-  tags TEXT DEFAULT '[]'
+  tags TEXT DEFAULT '[]',
+  geo_type TEXT,
+  geo_id TEXT
 );
+
+CREATE TABLE IF NOT EXISTS geo_hierarchy (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  geo_id TEXT NOT NULL UNIQUE,
+  geo_type TEXT NOT NULL,
+  name TEXT NOT NULL,
+  parent_geo_id TEXT,
+  parent_geo_type TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_geo_hierarchy_geo_id ON geo_hierarchy(geo_id);
+CREATE INDEX IF NOT EXISTS idx_geo_hierarchy_parent ON geo_hierarchy(parent_geo_id);
+CREATE INDEX IF NOT EXISTS idx_master_list_items_geo_id ON master_list_items(geo_id);
 
 CREATE TABLE IF NOT EXISTS user_lists (
   id INTEGER PRIMARY KEY AUTOINCREMENT,

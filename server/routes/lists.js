@@ -2,6 +2,7 @@ const express = require('express');
 const db = require('../db/database');
 const { requireAuth } = require('../middleware/auth');
 const { generateListItems, suggestListMetadata } = require('../services/claude');
+const { geocodeMissingItems } = require('../services/mapbox');
 
 const router = express.Router();
 
@@ -105,7 +106,10 @@ router.post('/generate', requireAuth, async (req, res) => {
   if (!goal) return res.status(400).json({ error: 'Goal is required' });
 
   try {
-    const items = await generateListItems(goal);
+    let items = await generateListItems(goal);
+
+    // Geocode any items that are missing coordinates (place-type items only)
+    items = await geocodeMissingItems(items);
 
     const listResult = db.prepare(
       'INSERT INTO master_lists (name, description, category, creator_user_id, item_count) VALUES (?, ?, ?, ?, ?)'
@@ -114,7 +118,7 @@ router.post('/generate', requireAuth, async (req, res) => {
     const masterListId = listResult.lastInsertRowid;
 
     const insertItem = db.prepare(
-      'INSERT INTO master_list_items (master_list_id, name, lat, lng, country, city, tags) VALUES (?, ?, ?, ?, ?, ?, ?)'
+      'INSERT INTO master_list_items (master_list_id, name, lat, lng, country, city, tags, geo_type, geo_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
     );
 
     const insertMany = db.transaction((items) => {
@@ -126,13 +130,14 @@ router.post('/generate', requireAuth, async (req, res) => {
           item.lng ?? null,
           item.country ?? null,
           item.city ?? null,
-          JSON.stringify(item.tags || [])
+          JSON.stringify(item.tags || []),
+          item.geo_type ?? null,
+          item.geo_id ?? null
         );
       }
     });
     insertMany(items);
 
-    // Update item count
     db.prepare('UPDATE master_lists SET item_count = ? WHERE id = ?').run(items.length, masterListId);
 
     const masterList = db.prepare('SELECT * FROM master_lists WHERE id = ?').get(masterListId);
@@ -204,7 +209,72 @@ router.get('/my/:id', requireAuth, (req, res) => {
   res.json({ ...list, items });
 });
 
-// Log / update a visit
+// ─── Geo Rollup Helpers ─────────────────────────────────────────────────────
+
+/**
+ * Given a geo_id, walk up the hierarchy and return all ancestor geo_ids.
+ * e.g. "city-paris" → ["FR"] (skipping null parents)
+ */
+function getAncestorGeoIds(geoId) {
+  const ancestors = [];
+  let current = geoId;
+  const visited = new Set();
+
+  while (current && !visited.has(current)) {
+    visited.add(current);
+    const row = db.prepare('SELECT parent_geo_id FROM geo_hierarchy WHERE geo_id = ?').get(current);
+    if (!row || !row.parent_geo_id) break;
+    ancestors.push(row.parent_geo_id);
+    current = row.parent_geo_id;
+  }
+
+  return ancestors;
+}
+
+/**
+ * Find suggestions: other lists the user tracks that contain parent regions
+ * of the just-visited item.
+ */
+function findGeoRollupSuggestions(userId, currentUserListId, itemGeoId) {
+  if (!itemGeoId) return [];
+
+  const ancestorIds = getAncestorGeoIds(itemGeoId);
+  if (!ancestorIds.length) return [];
+
+  const suggestions = [];
+
+  for (const ancestorGeoId of ancestorIds) {
+    // Find master list items with this geo_id that belong to other lists the user tracks
+    const matches = db.prepare(`
+      SELECT mli.id as master_item_id, mli.name as item_name,
+             ml.name as list_name, ul.id as user_list_id
+      FROM master_list_items mli
+      JOIN master_lists ml ON ml.id = mli.master_list_id
+      JOIN user_lists ul ON ul.master_list_id = ml.id
+      WHERE mli.geo_id = ?
+        AND ul.user_id = ?
+        AND ul.id != ?
+        AND NOT EXISTS (
+          SELECT 1 FROM user_list_items uli
+          WHERE uli.user_list_id = ul.id AND uli.master_list_item_id = mli.id
+        )
+    `).all(ancestorGeoId, userId, currentUserListId);
+
+    for (const match of matches) {
+      suggestions.push({
+        listName: match.list_name,
+        itemName: match.item_name,
+        masterItemId: match.master_item_id,
+        userListId: match.user_list_id
+      });
+    }
+  }
+
+  return suggestions;
+}
+
+// ─── Log / update a visit ───────────────────────────────────────────────────
+
 router.put('/my/:listId/items/:itemId', requireAuth, (req, res) => {
   const { visited_at, notes, rating } = req.body;
 
@@ -214,19 +284,55 @@ router.put('/my/:listId/items/:itemId', requireAuth, (req, res) => {
   const existing = db.prepare('SELECT id FROM user_list_items WHERE user_list_id = ? AND master_list_item_id = ?')
     .get(req.params.listId, req.params.itemId);
 
+  let visitId;
   if (existing) {
     db.prepare('UPDATE user_list_items SET visited_at = ?, notes = ?, rating = ? WHERE id = ?')
       .run(visited_at, notes, rating, existing.id);
-    res.json({ success: true, id: existing.id });
+    visitId = existing.id;
   } else {
     const result = db.prepare(
       'INSERT INTO user_list_items (user_list_id, master_list_item_id, visited_at, notes, rating) VALUES (?, ?, ?, ?, ?)'
     ).run(req.params.listId, req.params.itemId, visited_at, notes, rating);
-    res.json({ success: true, id: result.lastInsertRowid });
+    visitId = result.lastInsertRowid;
   }
+
+  // Compute geo rollup suggestions
+  const item = db.prepare('SELECT geo_id FROM master_list_items WHERE id = ?').get(req.params.itemId);
+  const suggestions = item?.geo_id
+    ? findGeoRollupSuggestions(req.user.id, parseInt(req.params.listId), item.geo_id)
+    : [];
+
+  res.json({ success: true, id: visitId, suggestions });
 });
 
-// Unmark a visit
+// ─── Bulk-mark suggested items as visited ───────────────────────────────────
+
+router.post('/my/bulk-visit', requireAuth, (req, res) => {
+  const { suggestions, visited_at } = req.body;
+  if (!Array.isArray(suggestions) || !suggestions.length) {
+    return res.status(400).json({ error: 'suggestions array is required' });
+  }
+
+  const insert = db.prepare(
+    'INSERT OR IGNORE INTO user_list_items (user_list_id, master_list_item_id, visited_at) VALUES (?, ?, ?)'
+  );
+
+  const insertAll = db.transaction(() => {
+    for (const s of suggestions) {
+      // Verify the user owns the user_list
+      const ul = db.prepare('SELECT id FROM user_lists WHERE id = ? AND user_id = ?').get(s.userListId, req.user.id);
+      if (ul) {
+        insert.run(s.userListId, s.masterItemId, visited_at || new Date().toISOString().slice(0, 10));
+      }
+    }
+  });
+  insertAll();
+
+  res.json({ success: true });
+});
+
+// ─── Unmark a visit ─────────────────────────────────────────────────────────
+
 router.delete('/my/:listId/items/:itemId', requireAuth, (req, res) => {
   const list = db.prepare('SELECT id FROM user_lists WHERE id = ? AND user_id = ?').get(req.params.listId, req.user.id);
   if (!list) return res.status(404).json({ error: 'List not found' });

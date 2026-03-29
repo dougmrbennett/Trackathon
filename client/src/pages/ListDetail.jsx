@@ -17,6 +17,7 @@ export default function ListDetail() {
   const [selectedItem, setSelectedItem] = useState(null);
   const [isPublic, setIsPublic] = useState(false);
   const [shareMsg, setShareMsg] = useState('');
+  const [geoSuggestions, setGeoSuggestions] = useState(null); // { suggestions, visited_at }
 
   useEffect(() => {
     fetch(`/api/lists/my/${id}`, { credentials: 'include' })
@@ -24,13 +25,12 @@ export default function ListDetail() {
       .then(data => {
         setList(data);
         setIsPublic(!!data.is_public);
-        // Check if any item has coordinates to decide if map tab makes sense
         setLoading(false);
       })
       .catch(() => { setLoading(false); navigate('/dashboard'); });
   }, [id]);
 
-  const hasMapData = list?.items?.some(item => item.lat && item.lng);
+  const hasMapData = list?.items?.some(item => (item.lat && item.lng) || item.geo_id);
 
   const filteredItems = list?.items?.filter(item => {
     const matchSearch = !search || item.name.toLowerCase().includes(search.toLowerCase()) ||
@@ -42,12 +42,35 @@ export default function ListDetail() {
 
   const visitedCount = list?.items?.filter(i => i.visited).length || 0;
 
-  const handleItemUpdate = useCallback((updatedItem) => {
+  const handleItemUpdate = useCallback((updatedItem, suggestions) => {
     setList(prev => ({
       ...prev,
       items: prev.items.map(i => i.id === updatedItem.id ? { ...i, ...updatedItem } : i)
     }));
+
+    // Show geo rollup toast if suggestions returned
+    if (suggestions?.length) {
+      setGeoSuggestions({ suggestions, visited_at: updatedItem.visited_at });
+    }
   }, []);
+
+  const handleAcceptSuggestions = async () => {
+    if (!geoSuggestions) return;
+    try {
+      await fetch('/api/lists/my/bulk-visit', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          suggestions: geoSuggestions.suggestions,
+          visited_at: geoSuggestions.visited_at
+        })
+      });
+    } catch (e) {
+      console.error('Bulk visit failed:', e);
+    }
+    setGeoSuggestions(null);
+  };
 
   const handleTogglePublic = async () => {
     const newVal = !isPublic;
@@ -83,6 +106,15 @@ export default function ListDetail() {
 
   return (
     <div>
+      {/* Geo rollup toast */}
+      {geoSuggestions && (
+        <GeoSuggestionToast
+          suggestions={geoSuggestions.suggestions}
+          onAccept={handleAcceptSuggestions}
+          onDismiss={() => setGeoSuggestions(null)}
+        />
+      )}
+
       {/* Header */}
       <div className="mb-5">
         <button onClick={() => navigate('/dashboard')} className="text-gray-400 hover:text-white text-sm flex items-center gap-1 mb-3">
@@ -198,8 +230,8 @@ export default function ListDetail() {
           item={selectedItem}
           listId={id}
           onClose={() => setSelectedItem(null)}
-          onUpdate={(updated) => {
-            handleItemUpdate(updated);
+          onUpdate={(updated, suggestions) => {
+            handleItemUpdate(updated, suggestions);
             setSelectedItem(updated);
           }}
         />
@@ -207,6 +239,52 @@ export default function ListDetail() {
     </div>
   );
 }
+
+// ── Geo Suggestion Toast ──────────────────────────────────────────────────────
+
+function GeoSuggestionToast({ suggestions, onAccept, onDismiss }) {
+  // Group suggestions into a readable string: "California (US States), USA (Countries)"
+  const summary = suggestions
+    .slice(0, 3)
+    .map(s => `${s.itemName} in "${s.listName}"`)
+    .join(', ');
+  const overflow = suggestions.length > 3 ? ` and ${suggestions.length - 3} more` : '';
+
+  return (
+    <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 w-full max-w-lg px-4">
+      <div className="bg-navy-800 border border-green-700/50 rounded-xl shadow-2xl p-4 flex flex-col gap-3">
+        <div className="flex items-start gap-3">
+          <div className="w-8 h-8 rounded-full bg-green-900/50 flex items-center justify-center flex-shrink-0 mt-0.5">
+            <svg className="w-4 h-4 text-green-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+            </svg>
+          </div>
+          <div>
+            <p className="text-white text-sm font-medium">You also visited {summary}{overflow}</p>
+            <p className="text-gray-400 text-xs mt-0.5">Add to your other lists?</p>
+          </div>
+        </div>
+        <div className="flex gap-2 justify-end">
+          <button
+            onClick={onDismiss}
+            className="px-3 py-1.5 text-xs text-gray-400 hover:text-white rounded-lg hover:bg-navy-700 transition-colors"
+          >
+            Dismiss
+          </button>
+          <button
+            onClick={onAccept}
+            className="px-4 py-1.5 text-xs bg-green-600 hover:bg-green-500 text-white rounded-lg font-medium transition-colors"
+          >
+            Yes, add all
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── Sub-components ────────────────────────────────────────────────────────────
 
 function ViewTab({ active, onClick, children }) {
   return (

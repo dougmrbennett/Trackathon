@@ -29,7 +29,8 @@ export default function ItemPanel({ item, listId, onClose, onUpdate }) {
         body: JSON.stringify(form)
       });
       if (!res.ok) throw new Error('Failed to save');
-      onUpdate({ ...item, ...form, visited: true, user_item_id: 1 });
+      const data = await res.json();
+      onUpdate({ ...item, ...form, visited: true, user_item_id: 1 }, data.suggestions || []);
     } catch (e) {
       setError(e.message);
     } finally {
