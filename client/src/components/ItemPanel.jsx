@@ -18,18 +18,22 @@ export default function ItemPanel({ item, listId, onClose, onUpdate }) {
     });
   }, [item.id]);
 
+  const saveUrl = item.isCustom
+    ? `/api/lists/my/${listId}/custom-items/${item.id}`
+    : `/api/lists/my/${listId}/items/${item.id}`;
+
   const handleSave = async () => {
     setSaving(true);
     setError('');
     try {
-      const res = await fetch(`/api/lists/my/${listId}/items/${item.id}`, {
+      const res = await fetch(saveUrl, {
         method: 'PUT',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(form)
       });
       if (!res.ok) throw new Error('Failed to save');
-      onUpdate({ ...item, ...form, visited: true, user_item_id: 1 });
+      onUpdate({ ...item, ...form, visited: true, user_item_id: item.isCustom ? item.id : 1 });
     } catch (e) {
       setError(e.message);
     } finally {
@@ -40,10 +44,17 @@ export default function ItemPanel({ item, listId, onClose, onUpdate }) {
   const handleUnmark = async () => {
     setSaving(true);
     try {
-      await fetch(`/api/lists/my/${listId}/items/${item.id}`, {
-        method: 'DELETE',
-        credentials: 'include'
-      });
+      if (item.isCustom) {
+        await fetch(`/api/lists/my/${listId}/custom-items/${item.id}/visit`, {
+          method: 'DELETE',
+          credentials: 'include'
+        });
+      } else {
+        await fetch(`/api/lists/my/${listId}/items/${item.id}`, {
+          method: 'DELETE',
+          credentials: 'include'
+        });
+      }
       onUpdate({ ...item, visited: false, visited_at: null, notes: null, rating: null, user_item_id: null });
     } catch (e) {
       setError(e.message);
@@ -58,7 +69,14 @@ export default function ItemPanel({ item, listId, onClose, onUpdate }) {
         {/* Header */}
         <div className="flex items-start justify-between p-5 border-b border-navy-700">
           <div className="pr-4">
-            <h2 className="text-lg font-bold text-white">{item.name}</h2>
+            <div className="flex items-center gap-2">
+              <h2 className="text-lg font-bold text-white">{item.name}</h2>
+              {item.isCustom && (
+                <span className="text-xs bg-blue-900/50 text-blue-300 border border-blue-700/50 px-2 py-0.5 rounded-full">
+                  Personal
+                </span>
+              )}
+            </div>
             {(item.city || item.country) && (
               <p className="text-sm text-gray-400 mt-0.5">
                 {[item.city, item.country].filter(Boolean).join(', ')}

@@ -39,27 +39,7 @@ router.get('/master', (req, res) => {
   res.json(lists);
 });
 
-// Get single master list with items
-router.get('/master/:id', (req, res) => {
-  const list = db.prepare(`
-    SELECT ml.*, COUNT(DISTINCT ul.id) as tracker_count, u.username as creator_username
-    FROM master_lists ml
-    LEFT JOIN user_lists ul ON ul.master_list_id = ml.id
-    LEFT JOIN users u ON u.id = ml.creator_user_id
-    WHERE ml.id = ?
-    GROUP BY ml.id
-  `).get(req.params.id);
-  if (!list) return res.status(404).json({ error: 'List not found' });
-
-  const items = db.prepare('SELECT * FROM master_list_items WHERE master_list_id = ? ORDER BY name').all(list.id);
-  items.forEach(item => {
-    try { item.tags = JSON.parse(item.tags); } catch { item.tags = []; }
-  });
-
-  res.json({ ...list, items });
-});
-
-// Search similar master lists (for AI flow deduplication)
+// Search similar master lists (for AI flow deduplication) — must be before /master/:id
 router.get('/master/search/similar', (req, res) => {
   const { q } = req.query;
   if (!q) return res.json([]);
@@ -81,6 +61,26 @@ router.get('/master/search/similar', (req, res) => {
   `).all(...params);
 
   res.json(lists);
+});
+
+// Get single master list with items
+router.get('/master/:id', (req, res) => {
+  const list = db.prepare(`
+    SELECT ml.*, COUNT(DISTINCT ul.id) as tracker_count, u.username as creator_username
+    FROM master_lists ml
+    LEFT JOIN user_lists ul ON ul.master_list_id = ml.id
+    LEFT JOIN users u ON u.id = ml.creator_user_id
+    WHERE ml.id = ?
+    GROUP BY ml.id
+  `).get(req.params.id);
+  if (!list) return res.status(404).json({ error: 'List not found' });
+
+  const items = db.prepare('SELECT * FROM master_list_items WHERE master_list_id = ? ORDER BY name').all(list.id);
+  items.forEach(item => {
+    try { item.tags = JSON.parse(item.tags); } catch { item.tags = []; }
+  });
+
+  res.json({ ...list, items });
 });
 
 // ─── AI Generation ──────────────────────────────────────────────────────────
@@ -173,10 +173,10 @@ router.post('/track/:masterListId', requireAuth, (req, res) => {
   res.json({ userListId: result.lastInsertRowid, alreadyTracking: false });
 });
 
-// Get user list detail with items
+// Get user list detail with items (includes creator info, hidden status, and custom items)
 router.get('/my/:id', requireAuth, (req, res) => {
   const list = db.prepare(`
-    SELECT ul.*, ml.name, ml.description, ml.category, ml.item_count
+    SELECT ul.*, ml.name, ml.description, ml.category, ml.item_count, ml.creator_user_id
     FROM user_lists ul
     JOIN master_lists ml ON ml.id = ul.master_list_id
     WHERE ul.id = ? AND ul.user_id = ?
@@ -189,19 +189,31 @@ router.get('/my/:id', requireAuth, (req, res) => {
       uli.visited_at,
       uli.notes,
       uli.rating,
-      uli.created_at as logged_at
+      uli.created_at as logged_at,
+      CASE WHEN ulhi.id IS NOT NULL THEN 1 ELSE 0 END as is_hidden
     FROM master_list_items mli
     LEFT JOIN user_list_items uli ON uli.master_list_item_id = mli.id AND uli.user_list_id = ?
+    LEFT JOIN user_list_hidden_items ulhi ON ulhi.master_list_item_id = mli.id AND ulhi.user_list_id = ?
     WHERE mli.master_list_id = ?
     ORDER BY mli.name
-  `).all(list.id, list.master_list_id);
+  `).all(list.id, list.id, list.master_list_id);
 
   items.forEach(item => {
     try { item.tags = JSON.parse(item.tags); } catch { item.tags = []; }
     item.visited = !!item.user_item_id;
+    item.is_hidden = !!item.is_hidden;
   });
 
-  res.json({ ...list, items });
+  const customItems = db.prepare(
+    'SELECT * FROM user_list_custom_items WHERE user_list_id = ? ORDER BY name'
+  ).all(list.id);
+  customItems.forEach(item => {
+    try { item.tags = JSON.parse(item.tags); } catch { item.tags = []; }
+    item.visited = !!item.visited_at;
+    item.isCustom = true;
+  });
+
+  res.json({ ...list, items, custom_items: customItems });
 });
 
 // Log / update a visit
@@ -246,13 +258,221 @@ router.patch('/my/:id', requireAuth, (req, res) => {
   res.json({ success: true });
 });
 
-// Stop tracking a list
+// Stop tracking a list (deletes user_list and all associated user_list_items via CASCADE)
 router.delete('/my/:id', requireAuth, (req, res) => {
   const list = db.prepare('SELECT id FROM user_lists WHERE id = ? AND user_id = ?').get(req.params.id, req.user.id);
   if (!list) return res.status(404).json({ error: 'List not found' });
 
   db.prepare('DELETE FROM user_lists WHERE id = ?').run(req.params.id);
   res.json({ success: true });
+});
+
+// ─── Edit List: Creator modifies master list ─────────────────────────────────
+
+// Creator: Add item to master list
+router.post('/my/:listId/master-items', requireAuth, (req, res) => {
+  const list = db.prepare(`
+    SELECT ul.master_list_id, ml.creator_user_id
+    FROM user_lists ul
+    JOIN master_lists ml ON ml.id = ul.master_list_id
+    WHERE ul.id = ? AND ul.user_id = ?
+  `).get(req.params.listId, req.user.id);
+  if (!list) return res.status(404).json({ error: 'List not found' });
+  if (list.creator_user_id !== req.user.id) return res.status(403).json({ error: 'Only the creator can edit the master list' });
+
+  const { name, lat, lng, country, city, tags } = req.body;
+  if (!name || !name.trim()) return res.status(400).json({ error: 'Name is required' });
+
+  const result = db.prepare(
+    'INSERT INTO master_list_items (master_list_id, name, lat, lng, country, city, tags) VALUES (?, ?, ?, ?, ?, ?, ?)'
+  ).run(
+    list.master_list_id,
+    name.trim(),
+    lat ? parseFloat(lat) : null,
+    lng ? parseFloat(lng) : null,
+    country || null,
+    city || null,
+    JSON.stringify(tags || [])
+  );
+
+  db.prepare('UPDATE master_lists SET item_count = item_count + 1 WHERE id = ?').run(list.master_list_id);
+
+  const item = db.prepare('SELECT * FROM master_list_items WHERE id = ?').get(result.lastInsertRowid);
+  try { item.tags = JSON.parse(item.tags); } catch { item.tags = []; }
+  res.json({ ...item, visited: false, is_hidden: false });
+});
+
+// Creator: Remove item from master list
+router.delete('/my/:listId/master-items/:itemId', requireAuth, (req, res) => {
+  const list = db.prepare(`
+    SELECT ul.master_list_id, ml.creator_user_id
+    FROM user_lists ul
+    JOIN master_lists ml ON ml.id = ul.master_list_id
+    WHERE ul.id = ? AND ul.user_id = ?
+  `).get(req.params.listId, req.user.id);
+  if (!list) return res.status(404).json({ error: 'List not found' });
+  if (list.creator_user_id !== req.user.id) return res.status(403).json({ error: 'Only the creator can edit the master list' });
+
+  db.prepare('DELETE FROM master_list_items WHERE id = ? AND master_list_id = ?')
+    .run(req.params.itemId, list.master_list_id);
+
+  db.prepare('UPDATE master_lists SET item_count = MAX(0, item_count - 1) WHERE id = ?').run(list.master_list_id);
+
+  res.json({ success: true });
+});
+
+// ─── Edit List: Non-creator personal customization ───────────────────────────
+
+// Add a personal custom item
+router.post('/my/:listId/custom-items', requireAuth, (req, res) => {
+  const list = db.prepare('SELECT id FROM user_lists WHERE id = ? AND user_id = ?')
+    .get(req.params.listId, req.user.id);
+  if (!list) return res.status(404).json({ error: 'List not found' });
+
+  const { name, lat, lng, country, city, tags } = req.body;
+  if (!name || !name.trim()) return res.status(400).json({ error: 'Name is required' });
+
+  const result = db.prepare(
+    'INSERT INTO user_list_custom_items (user_list_id, name, lat, lng, country, city, tags) VALUES (?, ?, ?, ?, ?, ?, ?)'
+  ).run(
+    list.id,
+    name.trim(),
+    lat ? parseFloat(lat) : null,
+    lng ? parseFloat(lng) : null,
+    country || null,
+    city || null,
+    JSON.stringify(tags || [])
+  );
+
+  const item = db.prepare('SELECT * FROM user_list_custom_items WHERE id = ?').get(result.lastInsertRowid);
+  try { item.tags = JSON.parse(item.tags); } catch { item.tags = []; }
+  res.json({ ...item, visited: false, isCustom: true });
+});
+
+// Delete a personal custom item
+router.delete('/my/:listId/custom-items/:itemId', requireAuth, (req, res) => {
+  const list = db.prepare('SELECT id FROM user_lists WHERE id = ? AND user_id = ?')
+    .get(req.params.listId, req.user.id);
+  if (!list) return res.status(404).json({ error: 'List not found' });
+
+  db.prepare('DELETE FROM user_list_custom_items WHERE id = ? AND user_list_id = ?')
+    .run(req.params.itemId, list.id);
+  res.json({ success: true });
+});
+
+// Update visit on a custom item
+router.put('/my/:listId/custom-items/:itemId', requireAuth, (req, res) => {
+  const list = db.prepare('SELECT id FROM user_lists WHERE id = ? AND user_id = ?')
+    .get(req.params.listId, req.user.id);
+  if (!list) return res.status(404).json({ error: 'List not found' });
+
+  const { visited_at, notes, rating } = req.body;
+  db.prepare(
+    'UPDATE user_list_custom_items SET visited_at = ?, notes = ?, rating = ? WHERE id = ? AND user_list_id = ?'
+  ).run(visited_at, notes, rating, req.params.itemId, list.id);
+
+  res.json({ success: true });
+});
+
+// Clear visit on a custom item
+router.delete('/my/:listId/custom-items/:itemId/visit', requireAuth, (req, res) => {
+  const list = db.prepare('SELECT id FROM user_lists WHERE id = ? AND user_id = ?')
+    .get(req.params.listId, req.user.id);
+  if (!list) return res.status(404).json({ error: 'List not found' });
+
+  db.prepare(
+    'UPDATE user_list_custom_items SET visited_at = NULL, notes = NULL, rating = NULL WHERE id = ? AND user_list_id = ?'
+  ).run(req.params.itemId, list.id);
+
+  res.json({ success: true });
+});
+
+// Hide a master list item from personal view
+router.post('/my/:listId/hide/:masterItemId', requireAuth, (req, res) => {
+  const list = db.prepare('SELECT id FROM user_lists WHERE id = ? AND user_id = ?')
+    .get(req.params.listId, req.user.id);
+  if (!list) return res.status(404).json({ error: 'List not found' });
+
+  db.prepare(
+    'INSERT OR IGNORE INTO user_list_hidden_items (user_list_id, master_list_item_id) VALUES (?, ?)'
+  ).run(list.id, req.params.masterItemId);
+
+  res.json({ success: true });
+});
+
+// Unhide a master list item
+router.delete('/my/:listId/hide/:masterItemId', requireAuth, (req, res) => {
+  const list = db.prepare('SELECT id FROM user_lists WHERE id = ? AND user_id = ?')
+    .get(req.params.listId, req.user.id);
+  if (!list) return res.status(404).json({ error: 'List not found' });
+
+  db.prepare(
+    'DELETE FROM user_list_hidden_items WHERE user_list_id = ? AND master_list_item_id = ?'
+  ).run(list.id, req.params.masterItemId);
+
+  res.json({ success: true });
+});
+
+// Publish personal customization as a brand new master list
+router.post('/my/:listId/publish', requireAuth, (req, res) => {
+  const list = db.prepare(`
+    SELECT ul.*, ml.name, ml.description, ml.category, ml.creator_user_id, ml.id as master_list_id
+    FROM user_lists ul
+    JOIN master_lists ml ON ml.id = ul.master_list_id
+    WHERE ul.id = ? AND ul.user_id = ?
+  `).get(req.params.listId, req.user.id);
+  if (!list) return res.status(404).json({ error: 'List not found' });
+  if (list.creator_user_id === req.user.id) {
+    return res.status(400).json({ error: 'You are the original creator — edit the master list directly' });
+  }
+
+  const { name, description, category } = req.body;
+
+  // Gather visible master items (exclude hidden ones)
+  const masterItems = db.prepare(`
+    SELECT mli.name, mli.lat, mli.lng, mli.country, mli.city, mli.tags
+    FROM master_list_items mli
+    LEFT JOIN user_list_hidden_items ulhi
+      ON ulhi.master_list_item_id = mli.id AND ulhi.user_list_id = ?
+    WHERE mli.master_list_id = ? AND ulhi.id IS NULL
+  `).all(list.id, list.master_list_id);
+
+  // Gather custom items
+  const customItems = db.prepare(
+    'SELECT name, lat, lng, country, city, tags FROM user_list_custom_items WHERE user_list_id = ?'
+  ).all(list.id);
+
+  const allItems = [...masterItems, ...customItems];
+
+  // Create new master list
+  const newMasterList = db.prepare(
+    'INSERT INTO master_lists (name, description, category, creator_user_id, item_count) VALUES (?, ?, ?, ?, ?)'
+  ).run(
+    (name || list.name + ' (Custom)').trim(),
+    description || list.description || '',
+    category || list.category,
+    req.user.id,
+    allItems.length
+  );
+
+  const newMasterListId = newMasterList.lastInsertRowid;
+
+  const insertItem = db.prepare(
+    'INSERT INTO master_list_items (master_list_id, name, lat, lng, country, city, tags) VALUES (?, ?, ?, ?, ?, ?, ?)'
+  );
+  const insertAll = db.transaction((items) => {
+    for (const item of items) {
+      insertItem.run(newMasterListId, item.name, item.lat, item.lng, item.country, item.city, item.tags || '[]');
+    }
+  });
+  insertAll(allItems);
+
+  // Auto-track the new list for this user
+  const newUserList = db.prepare(
+    'INSERT INTO user_lists (user_id, master_list_id) VALUES (?, ?)'
+  ).run(req.user.id, newMasterListId);
+
+  res.json({ userListId: newUserList.lastInsertRowid, masterListId: newMasterListId });
 });
 
 // ─── Public / Shared Lists ───────────────────────────────────────────────────

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from 'react';
+import L from 'leaflet';
 
 export default function MapView({ items, onItemClick }) {
   const mapRef = useRef(null);
@@ -6,10 +7,6 @@ export default function MapView({ items, onItemClick }) {
 
   useEffect(() => {
     if (mapInstanceRef.current) return;
-
-    // Dynamically import leaflet to avoid SSR issues
-    const L = window.L;
-    if (!L) return;
 
     const mappableItems = items.filter(i => i.lat && i.lng);
     if (!mappableItems.length) return;
@@ -68,12 +65,6 @@ export default function MapView({ items, onItemClick }) {
       }
     };
   }, []);
-
-  // Update marker colors when visited status changes
-  useEffect(() => {
-    // Simple approach: if map exists, we'd need to re-render markers
-    // For now the map shows state at time of mount
-  }, [items]);
 
   return (
     <>

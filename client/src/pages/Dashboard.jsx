@@ -17,6 +17,11 @@ export default function Dashboard() {
       .catch(() => setLoading(false));
   }, []);
 
+  const handleDelete = async (listId) => {
+    await fetch(`/api/lists/my/${listId}`, { method: 'DELETE', credentials: 'include' });
+    setLists(prev => prev.filter(l => l.id !== listId));
+  };
+
   if (loading) {
     return (
       <div className="flex items-center justify-center py-20">
@@ -66,7 +71,12 @@ export default function Dashboard() {
       {lists.length > 0 && (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {lists.map(list => (
-            <ListCard key={list.id} list={list} onClick={() => navigate(`/lists/${list.id}`)} />
+            <ListCard
+              key={list.id}
+              list={list}
+              onClick={() => navigate(`/lists/${list.id}`)}
+              onDelete={handleDelete}
+            />
           ))}
           {/* Add new card */}
           <Link
@@ -86,7 +96,8 @@ export default function Dashboard() {
   );
 }
 
-function ListCard({ list, onClick }) {
+function ListCard({ list, onClick, onDelete }) {
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const pct = list.item_count > 0 ? Math.round((list.visited_count / list.item_count) * 100) : 0;
   const lastActivity = list.last_activity
     ? new Date(list.last_activity).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
@@ -95,18 +106,30 @@ function ListCard({ list, onClick }) {
   return (
     <div
       onClick={onClick}
-      className="card cursor-pointer hover:border-navy-500 hover:shadow-lg hover:shadow-green-900/10 transition-all"
+      className="card cursor-pointer hover:border-navy-500 hover:shadow-lg hover:shadow-green-900/10 transition-all relative"
     >
       <div className="flex items-start justify-between mb-3">
         <CategoryBadge category={list.category} />
-        {list.is_public ? (
-          <span className="text-xs text-green-400 flex items-center gap-1">
-            <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945" />
+        <div className="flex items-center gap-2">
+          {list.is_public ? (
+            <span className="text-xs text-green-400 flex items-center gap-1">
+              <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945" />
+              </svg>
+              Public
+            </span>
+          ) : null}
+          {/* Delete button */}
+          <button
+            onClick={e => { e.stopPropagation(); setConfirmDelete(true); }}
+            className="text-gray-600 hover:text-red-400 transition-colors p-0.5 rounded"
+            title="Remove this list"
+          >
+            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
             </svg>
-            Public
-          </span>
-        ) : null}
+          </button>
+        </div>
       </div>
 
       <h3 className="font-semibold text-white mb-1 line-clamp-2">{list.name}</h3>
@@ -117,6 +140,34 @@ function ListCard({ list, onClick }) {
 
       {lastActivity && (
         <p className="text-xs text-gray-500 mt-3">Last activity {lastActivity}</p>
+      )}
+
+      {/* Inline delete confirmation overlay */}
+      {confirmDelete && (
+        <div
+          className="absolute inset-0 bg-navy-950/95 rounded-xl flex flex-col items-center justify-center gap-3 p-5 z-10"
+          onClick={e => e.stopPropagation()}
+        >
+          <svg className="w-8 h-8 text-red-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
+          </svg>
+          <p className="text-white text-sm font-medium text-center">Remove "{list.name}" from your tracking?</p>
+          <p className="text-gray-400 text-xs text-center">Your progress will be lost. The master list stays for others.</p>
+          <div className="flex gap-2 w-full mt-1">
+            <button
+              onClick={() => { onDelete(list.id); setConfirmDelete(false); }}
+              className="flex-1 bg-red-600 hover:bg-red-700 text-white text-sm font-medium py-2 px-3 rounded-lg transition-colors"
+            >
+              Yes, remove
+            </button>
+            <button
+              onClick={() => setConfirmDelete(false)}
+              className="flex-1 btn-secondary text-sm py-2"
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
       )}
     </div>
   );
