@@ -2,9 +2,14 @@ const Anthropic = require('@anthropic-ai/sdk');
 
 const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
 
-function parseJSON(text) {
-  const cleaned = text.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
-  return JSON.parse(cleaned);
+function parseJSON(rawText) {
+  try {
+    const cleaned = rawText.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
+    return JSON.parse(cleaned);
+  } catch (err) {
+    console.log('[claude] Parse error on text:', rawText, 'Error:', err);
+    throw err;
+  }
 }
 
 async function estimateListCount(userGoal) {
@@ -16,7 +21,9 @@ async function estimateListCount(userGoal) {
       { role: 'user', content: userGoal }
     ]
   });
-  const num = parseInt(message.content[0].text.trim(), 10);
+  const rawText = message.content[0].text;
+  console.log('[claude] Raw API response (estimateListCount):', rawText);
+  const num = parseInt(rawText.trim(), 10);
   return isNaN(num) ? 50 : num;
 }
 
@@ -29,7 +36,10 @@ async function fetchItemNames(userGoal) {
       { role: 'user', content: userGoal }
     ]
   });
-  return parseJSON(message.content[0].text);
+  const rawText = message.content[0].text;
+  console.log('[claude] Raw API response (fetchItemNames):', rawText);
+  console.log('[claude] stop_reason:', message.stop_reason);
+  return parseJSON(rawText);
 }
 
 async function enrichChunk(names, userGoal, chunkIndex, totalChunks) {
@@ -45,7 +55,10 @@ async function enrichChunk(names, userGoal, chunkIndex, totalChunks) {
       }
     ]
   });
-  const enriched = parseJSON(message.content[0].text);
+  const rawText = message.content[0].text;
+  console.log(`[claude] Raw API response (enrichChunk ${chunkIndex + 1}/${totalChunks}):`, rawText);
+  console.log(`[claude] stop_reason (enrichChunk ${chunkIndex + 1}/${totalChunks}):`, message.stop_reason);
+  const enriched = parseJSON(rawText);
   console.log(`[claude] Chunk ${chunkIndex + 1}/${totalChunks} enriched (${enriched.length} items)`);
   return enriched;
 }
@@ -87,8 +100,9 @@ async function suggestListMetadata(userGoal) {
       { role: 'user', content: userGoal }
     ]
   });
-
-  return parseJSON(message.content[0].text);
+  const rawText = message.content[0].text;
+  console.log('[claude] Raw API response (suggestListMetadata):', rawText);
+  return parseJSON(rawText);
 }
 
 module.exports = { generateListItems, suggestListMetadata };
