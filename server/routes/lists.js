@@ -2,6 +2,7 @@ const express = require('express');
 const db = require('../db/database');
 const { requireAuth } = require('../middleware/auth');
 const { generateListItems, suggestListMetadata } = require('../services/claude');
+const { lookupByName } = require('../services/geo');
 
 const router = express.Router();
 
@@ -105,20 +106,28 @@ router.post('/generate', requireAuth, async (req, res) => {
   if (!goal) return res.status(400).json({ error: 'Goal is required' });
 
   try {
-    const items = await generateListItems(goal);
+    const resolvedCategory = category || 'other';
+    const items = await generateListItems(goal, resolvedCategory);
 
     const listResult = db.prepare(
       'INSERT INTO master_lists (name, description, category, creator_user_id, item_count) VALUES (?, ?, ?, ?, ?)'
-    ).run(name || goal, description || '', category || 'other', req.user.id, items.length);
+    ).run(name || goal, description || '', resolvedCategory, req.user.id, items.length);
 
     const masterListId = listResult.lastInsertRowid;
 
     const insertItem = db.prepare(
-      'INSERT INTO master_list_items (master_list_id, name, lat, lng, country, city, tags) VALUES (?, ?, ?, ?, ?, ?, ?)'
+      'INSERT INTO master_list_items (master_list_id, name, lat, lng, country, city, tags, geo_place_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
     );
 
     const insertMany = db.transaction((items) => {
       for (const item of items) {
+        // If geo_place_id not already set by claude.js geo lookup, try a fallback lookup
+        let geoPlaceId = item.geo_place_id ?? null;
+        if (!geoPlaceId && item.name) {
+          const match = lookupByName(item.name, item.country ?? null);
+          if (match) geoPlaceId = match.geo_id;
+        }
+
         insertItem.run(
           masterListId,
           item.name,
@@ -126,7 +135,8 @@ router.post('/generate', requireAuth, async (req, res) => {
           item.lng ?? null,
           item.country ?? null,
           item.city ?? null,
-          JSON.stringify(item.tags || [])
+          JSON.stringify(item.tags || []),
+          geoPlaceId
         );
       }
     });

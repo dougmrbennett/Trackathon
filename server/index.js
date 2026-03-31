@@ -78,6 +78,7 @@ if (process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET) {
 app.use('/api/auth', require('./routes/auth'));
 app.use('/api/lists', require('./routes/lists'));
 app.use('/api/users', require('./routes/users'));
+app.use('/api/geo', require('./routes/geo'));
 
 // Health check
 app.get('/api/health', (req, res) => res.json({ status: 'ok' }));
