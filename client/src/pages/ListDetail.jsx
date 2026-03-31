@@ -24,7 +24,6 @@ export default function ListDetail() {
       .then(data => {
         setList(data);
         setIsPublic(!!data.is_public);
-        // Check if any item has coordinates to decide if map tab makes sense
         setLoading(false);
       })
       .catch(() => { setLoading(false); navigate('/dashboard'); });
@@ -74,7 +73,7 @@ export default function ListDetail() {
   if (loading) {
     return (
       <div className="flex items-center justify-center py-20">
-        <div className="w-8 h-8 border-4 border-navy-700 border-t-green-500 rounded-full animate-spin" />
+        <div className="w-8 h-8 border-4 border-[#E5E5E5] border-t-black rounded-full animate-spin" />
       </div>
     );
   }
@@ -85,7 +84,7 @@ export default function ListDetail() {
     <div>
       {/* Header */}
       <div className="mb-5">
-        <button onClick={() => navigate('/dashboard')} className="text-gray-400 hover:text-white text-sm flex items-center gap-1 mb-3">
+        <button onClick={() => navigate('/dashboard')} className="text-[#6B6B6B] hover:text-[#1A1A1A] text-sm flex items-center gap-1 mb-3 transition-colors">
           <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
           </svg>
@@ -97,27 +96,27 @@ export default function ListDetail() {
             <div className="flex items-center gap-2 mb-1">
               <CategoryBadge category={list.category} />
             </div>
-            <h1 className="text-2xl font-bold text-white">{list.name}</h1>
-            {list.description && <p className="text-gray-400 text-sm mt-1">{list.description}</p>}
+            <h1 className="text-2xl font-bold text-[#1A1A1A]">{list.name}</h1>
+            {list.description && <p className="text-[#6B6B6B] text-sm mt-1">{list.description}</p>}
           </div>
 
           {/* Share toggle */}
           <div className="flex-shrink-0">
             <div className="flex items-center gap-2">
-              <span className="text-xs text-gray-400">Public</span>
+              <span className="text-xs text-[#6B6B6B]">Public</span>
               <button
                 onClick={handleTogglePublic}
-                className={`relative w-10 h-6 rounded-full transition-colors ${isPublic ? 'bg-green-500' : 'bg-navy-700'}`}
+                className={`relative w-10 h-6 rounded-full transition-colors ${isPublic ? 'bg-[#22C55E]' : 'bg-[#E5E5E5]'}`}
               >
-                <div className={`absolute top-1 w-4 h-4 bg-white rounded-full transition-transform ${isPublic ? 'left-5' : 'left-1'}`} />
+                <div className={`absolute top-1 w-4 h-4 bg-white rounded-full transition-transform shadow-subtle ${isPublic ? 'left-5' : 'left-1'}`} />
               </button>
             </div>
             {isPublic && (
-              <button onClick={handleCopyLink} className="text-xs text-green-400 hover:text-green-300 mt-1 block">
+              <button onClick={handleCopyLink} className="text-xs text-[#1A1A1A] hover:text-[#6B6B6B] mt-1 block underline">
                 Copy link
               </button>
             )}
-            {shareMsg && <p className="text-xs text-gray-400 mt-0.5 max-w-[160px] truncate">{shareMsg}</p>}
+            {shareMsg && <p className="text-xs text-[#6B6B6B] mt-0.5 max-w-[160px] truncate">{shareMsg}</p>}
           </div>
         </div>
 
@@ -129,7 +128,7 @@ export default function ListDetail() {
 
       {/* View toggle */}
       <div className="flex items-center gap-4 mb-4">
-        <div className="flex bg-navy-900 border border-navy-700 rounded-lg p-1 gap-1">
+        <div className="flex bg-[#F7F7F7] border border-[#E5E5E5] rounded-lg p-1 gap-1">
           <ViewTab active={view === 'list'} onClick={() => setView('list')}>
             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 10h16M4 14h16M4 18h16" />
@@ -173,7 +172,7 @@ export default function ListDetail() {
       {view === 'list' && (
         <div className="space-y-1">
           {filteredItems.length === 0 && (
-            <div className="text-center py-12 text-gray-500">
+            <div className="text-center py-12 text-[#6B6B6B]">
               {search || filter !== 'all' ? 'No items match your filters.' : 'No items in this list.'}
             </div>
           )}
@@ -213,7 +212,7 @@ function ViewTab({ active, onClick, children }) {
     <button
       onClick={onClick}
       className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${
-        active ? 'bg-navy-700 text-white' : 'text-gray-400 hover:text-white'
+        active ? 'bg-white text-[#1A1A1A] shadow-subtle' : 'text-[#6B6B6B] hover:text-[#1A1A1A]'
       }`}
     >
       {children}
@@ -227,13 +226,13 @@ function ItemRow({ item, onClick }) {
       onClick={onClick}
       className={`flex items-center gap-3 p-3 rounded-lg cursor-pointer transition-colors border ${
         item.visited
-          ? 'bg-green-900/10 border-green-900/30 hover:border-green-700/50'
-          : 'bg-navy-900/50 border-navy-700 hover:border-navy-500'
+          ? 'bg-green-50 border-green-200 hover:border-green-300'
+          : 'bg-white border-[#E5E5E5] hover:border-[#1A1A1A]'
       }`}
     >
       {/* Checkbox indicator */}
       <div className={`w-5 h-5 rounded-full border-2 flex-shrink-0 flex items-center justify-center ${
-        item.visited ? 'bg-green-500 border-green-500' : 'border-gray-600'
+        item.visited ? 'bg-[#22C55E] border-[#22C55E]' : 'border-[#D1D5DB]'
       }`}>
         {item.visited && (
           <svg className="w-3 h-3 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -245,17 +244,17 @@ function ItemRow({ item, onClick }) {
       {/* Item info */}
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2">
-          <span className={`text-sm font-medium ${item.visited ? 'text-white' : 'text-gray-300'}`}>
+          <span className={`text-sm font-medium ${item.visited ? 'text-[#1A1A1A]' : 'text-[#6B6B6B]'}`}>
             {item.name}
           </span>
           {(item.city || item.country) && (
-            <span className="text-xs text-gray-500">
+            <span className="text-xs text-[#6B6B6B]">
               {[item.city, item.country].filter(Boolean).join(', ')}
             </span>
           )}
         </div>
         {item.visited && item.notes && (
-          <p className="text-xs text-gray-400 mt-0.5 truncate">{item.notes}</p>
+          <p className="text-xs text-[#6B6B6B] mt-0.5 truncate">{item.notes}</p>
         )}
       </div>
 
@@ -265,11 +264,11 @@ function ItemRow({ item, onClick }) {
           <StarRating value={item.rating} readonly />
         )}
         {item.visited && item.visited_at && (
-          <span className="text-xs text-gray-500">
+          <span className="text-xs text-[#6B6B6B]">
             {new Date(item.visited_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
           </span>
         )}
-        <svg className="w-4 h-4 text-gray-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <svg className="w-4 h-4 text-[#D1D5DB]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
         </svg>
       </div>

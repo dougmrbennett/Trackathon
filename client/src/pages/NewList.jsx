@@ -103,15 +103,15 @@ export default function NewList() {
   return (
     <div className="max-w-2xl mx-auto">
       <div className="mb-6">
-        <h1 className="text-2xl font-bold text-white mb-1">Track Something New</h1>
-        <p className="text-gray-400 text-sm">Describe what you want to track and AI will build the list for you.</p>
+        <h1 className="text-2xl font-bold text-[#1A1A1A] mb-1">Track Something New</h1>
+        <p className="text-[#6B6B6B] text-sm">Describe what you want to track and AI will build the list for you.</p>
       </div>
 
       {/* Step: INPUT */}
       {step === STEPS.INPUT && (
         <div className="card space-y-4">
           <div>
-            <label className="text-sm text-gray-400 block mb-2">What do you want to track?</label>
+            <label className="text-sm text-[#6B6B6B] block mb-2">What do you want to track?</label>
             <textarea
               className="input h-24 resize-none text-base"
               placeholder='e.g. "all Michelin starred restaurants in California" or "every country in the world" or "all national parks in the USA"'
@@ -120,9 +120,9 @@ export default function NewList() {
               onKeyDown={e => e.key === 'Enter' && e.ctrlKey && handleSearch()}
               autoFocus
             />
-            <p className="text-xs text-gray-500 mt-1">Ctrl+Enter to search</p>
+            <p className="text-xs text-[#6B6B6B] mt-1">Ctrl+Enter to search</p>
           </div>
-          {error && <p className="text-red-400 text-sm">{error}</p>}
+          {error && <p className="text-[#EF4444] text-sm">{error}</p>}
           <button onClick={handleSearch} disabled={!goal.trim()} className="btn-primary w-full">
             Find or Create List
           </button>
@@ -132,8 +132,8 @@ export default function NewList() {
       {/* Step: CHECKING */}
       {step === STEPS.CHECKING && (
         <div className="card text-center py-10">
-          <div className="w-10 h-10 border-4 border-navy-700 border-t-green-500 rounded-full animate-spin mx-auto mb-4" />
-          <p className="text-gray-300">Checking existing lists…</p>
+          <div className="w-10 h-10 border-4 border-[#E5E5E5] border-t-black rounded-full animate-spin mx-auto mb-4" />
+          <p className="text-[#6B6B6B]">Checking existing lists…</p>
         </div>
       )}
 
@@ -141,14 +141,14 @@ export default function NewList() {
       {step === STEPS.SIMILAR && (
         <div className="space-y-4">
           <div className="card">
-            <h2 className="font-semibold text-white mb-1">Did you mean one of these?</h2>
-            <p className="text-sm text-gray-400 mb-4">We found existing lists that might match what you're looking for.</p>
+            <h2 className="font-semibold text-[#1A1A1A] mb-1">Did you mean one of these?</h2>
+            <p className="text-sm text-[#6B6B6B] mb-4">We found existing lists that might match what you're looking for.</p>
             <div className="space-y-3">
               {similarLists.map(list => (
-                <div key={list.id} className="flex items-center justify-between p-3 bg-navy-800 rounded-lg border border-navy-600">
+                <div key={list.id} className="flex items-center justify-between p-3 bg-white rounded-lg border border-[#E5E5E5]">
                   <div>
-                    <p className="font-medium text-white text-sm">{list.name}</p>
-                    <p className="text-xs text-gray-400">{list.item_count} items • {list.tracker_count} tracking</p>
+                    <p className="font-medium text-[#1A1A1A] text-sm">{list.name}</p>
+                    <p className="text-xs text-[#6B6B6B]">{list.item_count} items • {list.tracker_count} tracking</p>
                   </div>
                   <button onClick={() => handleTrackExisting(list.id)} className="btn-primary text-sm py-1.5 px-3">
                     Start Tracking
@@ -158,7 +158,7 @@ export default function NewList() {
             </div>
           </div>
           <div className="text-center">
-            <p className="text-gray-500 text-sm mb-3">None of these match?</p>
+            <p className="text-[#6B6B6B] text-sm mb-3">None of these match?</p>
             <button onClick={() => setStep(STEPS.CONFIRMING)} className="btn-secondary">
               Create a New List Instead
             </button>
@@ -170,13 +170,13 @@ export default function NewList() {
       {step === STEPS.CONFIRMING && metadata && (
         <div className="card space-y-5">
           <div>
-            <h2 className="font-semibold text-white mb-1">Confirm your new list</h2>
-            <p className="text-sm text-gray-400">AI has suggested the following details. You can edit them before generating.</p>
+            <h2 className="font-semibold text-[#1A1A1A] mb-1">Confirm your new list</h2>
+            <p className="text-sm text-[#6B6B6B]">AI has suggested the following details. You can edit them before generating.</p>
           </div>
 
           <div className="space-y-3">
             <div>
-              <label className="text-sm text-gray-400 block mb-1">List Name</label>
+              <label className="text-sm text-[#6B6B6B] block mb-1">List Name</label>
               <input
                 className="input"
                 value={metadata.name || ''}
@@ -184,7 +184,7 @@ export default function NewList() {
               />
             </div>
             <div>
-              <label className="text-sm text-gray-400 block mb-1">Description</label>
+              <label className="text-sm text-[#6B6B6B] block mb-1">Description</label>
               <textarea
                 className="input h-20 resize-none"
                 value={metadata.description || ''}
@@ -192,7 +192,7 @@ export default function NewList() {
               />
             </div>
             <div>
-              <label className="text-sm text-gray-400 block mb-1">Category</label>
+              <label className="text-sm text-[#6B6B6B] block mb-1">Category</label>
               <select
                 className="input"
                 value={metadata.category || 'other'}
@@ -205,7 +205,7 @@ export default function NewList() {
             </div>
           </div>
 
-          {error && <p className="text-red-400 text-sm">{error}</p>}
+          {error && <p className="text-[#EF4444] text-sm">{error}</p>}
 
           <div className="flex gap-3">
             <button onClick={() => setStep(STEPS.INPUT)} className="btn-secondary">
@@ -222,12 +222,12 @@ export default function NewList() {
       {step === STEPS.GENERATING && (
         <div className="card text-center py-16">
           <div className="relative w-16 h-16 mx-auto mb-6">
-            <div className="absolute inset-0 border-4 border-navy-700 rounded-full" />
-            <div className="absolute inset-0 border-4 border-t-green-500 border-r-green-400 rounded-full animate-spin" />
+            <div className="absolute inset-0 border-4 border-[#E5E5E5] rounded-full" />
+            <div className="absolute inset-0 border-4 border-t-black border-r-gray-400 rounded-full animate-spin" />
             <span className="absolute inset-0 flex items-center justify-center text-2xl">✨</span>
           </div>
-          <h2 className="text-lg font-bold text-white mb-2">{funMsg}</h2>
-          <p className="text-gray-400 text-sm">This may take 10–30 seconds for large lists.</p>
+          <h2 className="text-lg font-bold text-[#1A1A1A] mb-2">{funMsg}</h2>
+          <p className="text-[#6B6B6B] text-sm">This may take 10–30 seconds for large lists.</p>
         </div>
       )}
     </div>

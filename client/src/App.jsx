@@ -22,7 +22,7 @@ function ProtectedRoute({ children }) {
 
 function Spinner() {
   return (
-    <div className="w-8 h-8 border-4 border-navy-700 border-t-green-500 rounded-full animate-spin" />
+    <div className="w-8 h-8 border-4 border-[#E5E5E5] border-t-black rounded-full animate-spin" />
   );
 }
 
@@ -30,17 +30,17 @@ function AppRoutes() {
   const { loading } = useAuth();
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-screen bg-navy-950">
+      <div className="flex items-center justify-center h-screen bg-white">
         <div className="text-center">
-          <div className="w-10 h-10 border-4 border-navy-700 border-t-green-500 rounded-full animate-spin mx-auto mb-4" />
-          <p className="text-gray-400 text-sm">Loading Trackathon…</p>
+          <div className="w-10 h-10 border-4 border-[#E5E5E5] border-t-black rounded-full animate-spin mx-auto mb-4" />
+          <p className="text-[#6B6B6B] text-sm">Loading Trackathon…</p>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-navy-950">
+    <div className="min-h-screen bg-white">
       <Nav />
       <main className="max-w-6xl mx-auto px-4 py-6">
         <Routes>

@@ -54,25 +54,25 @@ export default function ItemPanel({ item, listId, onClose, onUpdate }) {
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end" onClick={onClose}>
-      <div className="w-full max-w-md h-full bg-navy-900 border-l border-navy-700 shadow-2xl overflow-y-auto" onClick={e => e.stopPropagation()}>
+      <div className="w-full max-w-md h-full bg-white border-l border-[#E5E5E5] shadow-subtle overflow-y-auto" onClick={e => e.stopPropagation()}>
         {/* Header */}
-        <div className="flex items-start justify-between p-5 border-b border-navy-700">
+        <div className="flex items-start justify-between p-5 border-b border-[#E5E5E5]">
           <div className="pr-4">
-            <h2 className="text-lg font-bold text-white">{item.name}</h2>
+            <h2 className="text-lg font-bold text-[#1A1A1A]">{item.name}</h2>
             {(item.city || item.country) && (
-              <p className="text-sm text-gray-400 mt-0.5">
+              <p className="text-sm text-[#6B6B6B] mt-0.5">
                 {[item.city, item.country].filter(Boolean).join(', ')}
               </p>
             )}
             {item.tags?.length > 0 && (
               <div className="flex flex-wrap gap-1 mt-2">
                 {item.tags.map(tag => (
-                  <span key={tag} className="text-xs bg-navy-700 text-gray-300 px-2 py-0.5 rounded-full">{tag}</span>
+                  <span key={tag} className="text-xs bg-[#F7F7F7] text-[#6B6B6B] px-2 py-0.5 rounded-full border border-[#E5E5E5]">{tag}</span>
                 ))}
               </div>
             )}
           </div>
-          <button onClick={onClose} className="text-gray-400 hover:text-white p-1 rounded">
+          <button onClick={onClose} className="text-[#6B6B6B] hover:text-[#1A1A1A] p-1 rounded">
             <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
             </svg>
@@ -81,8 +81,8 @@ export default function ItemPanel({ item, listId, onClose, onUpdate }) {
 
         {/* Status */}
         <div className="px-5 pt-4">
-          <div className={`flex items-center gap-2 text-sm font-medium mb-4 ${item.visited ? 'text-green-400' : 'text-gray-500'}`}>
-            <div className={`w-2 h-2 rounded-full ${item.visited ? 'bg-green-400' : 'bg-gray-600'}`} />
+          <div className={`flex items-center gap-2 text-sm font-medium mb-4 ${item.visited ? 'text-[#22C55E]' : 'text-[#6B6B6B]'}`}>
+            <div className={`w-2 h-2 rounded-full ${item.visited ? 'bg-[#22C55E]' : 'bg-[#D1D5DB]'}`} />
             {item.visited ? 'Marked as visited' : 'Not visited yet'}
           </div>
         </div>
@@ -90,7 +90,7 @@ export default function ItemPanel({ item, listId, onClose, onUpdate }) {
         {/* Form */}
         <div className="px-5 space-y-4">
           <div>
-            <label className="text-sm text-gray-400 block mb-1.5">Date Visited</label>
+            <label className="text-sm text-[#6B6B6B] block mb-1.5">Date Visited</label>
             <input
               type="date"
               className="input"
@@ -100,12 +100,12 @@ export default function ItemPanel({ item, listId, onClose, onUpdate }) {
           </div>
 
           <div>
-            <label className="text-sm text-gray-400 block mb-1.5">Would Recommend</label>
+            <label className="text-sm text-[#6B6B6B] block mb-1.5">Would Recommend</label>
             <StarRating value={form.rating} onChange={r => setForm(f => ({ ...f, rating: r }))} />
           </div>
 
           <div>
-            <label className="text-sm text-gray-400 block mb-1.5">Notes</label>
+            <label className="text-sm text-[#6B6B6B] block mb-1.5">Notes</label>
             <textarea
               className="input h-28 resize-none"
               placeholder="Add your thoughts, memories, tips..."
@@ -114,14 +114,14 @@ export default function ItemPanel({ item, listId, onClose, onUpdate }) {
             />
           </div>
 
-          {error && <p className="text-red-400 text-sm">{error}</p>}
+          {error && <p className="text-[#EF4444] text-sm">{error}</p>}
 
           <div className="flex gap-2 pb-5">
             <button onClick={handleSave} disabled={saving} className="btn-primary flex-1">
               {saving ? 'Saving…' : item.visited ? 'Update Visit' : 'Mark as Visited'}
             </button>
             {item.visited && (
-              <button onClick={handleUnmark} disabled={saving} className="btn-secondary text-red-400 hover:text-red-300">
+              <button onClick={handleUnmark} disabled={saving} className="btn-secondary text-[#EF4444] border-[#EF4444] hover:bg-red-50">
                 Unmark
               </button>
             )}

@@ -31,12 +31,12 @@ export default function Login() {
     <div className="min-h-[80vh] flex items-center justify-center">
       <div className="w-full max-w-sm">
         <div className="text-center mb-8">
-          <h1 className="text-3xl font-bold text-white mb-2">Welcome back</h1>
-          <p className="text-gray-400">Sign in to continue tracking</p>
+          <h1 className="text-3xl font-bold text-[#1A1A1A] mb-2">Welcome back</h1>
+          <p className="text-[#6B6B6B]">Sign in to continue tracking</p>
         </div>
 
         {params.get('error') === 'oauth' && (
-          <div className="bg-red-900/30 border border-red-700 text-red-300 rounded-lg px-4 py-3 mb-4 text-sm">
+          <div className="bg-red-50 border border-red-200 text-[#EF4444] rounded-lg px-4 py-3 mb-4 text-sm">
             Google sign-in failed. Please try again.
           </div>
         )}
@@ -44,7 +44,7 @@ export default function Login() {
         <div className="card space-y-4">
           <a
             href="/api/auth/google"
-            className="flex items-center justify-center gap-3 bg-white text-gray-900 font-semibold px-4 py-2.5 rounded-lg hover:bg-gray-100 transition-colors w-full"
+            className="flex items-center justify-center gap-3 bg-white text-[#1A1A1A] font-semibold px-4 py-2.5 rounded-md border border-[#E5E5E5] hover:bg-[#F7F7F7] transition-colors w-full"
           >
             <svg className="w-5 h-5" viewBox="0 0 24 24">
               <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
@@ -56,22 +56,22 @@ export default function Login() {
           </a>
 
           <div className="flex items-center gap-3">
-            <div className="flex-1 h-px bg-navy-700" />
-            <span className="text-gray-500 text-xs">or</span>
-            <div className="flex-1 h-px bg-navy-700" />
+            <div className="flex-1 h-px bg-[#E5E5E5]" />
+            <span className="text-[#6B6B6B] text-xs">or</span>
+            <div className="flex-1 h-px bg-[#E5E5E5]" />
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-3">
             <div>
-              <label className="text-sm text-gray-400 block mb-1">Email</label>
+              <label className="text-sm text-[#6B6B6B] block mb-1">Email</label>
               <input type="email" className="input" value={email} onChange={e => setEmail(e.target.value)} required placeholder="you@example.com" />
             </div>
             <div>
-              <label className="text-sm text-gray-400 block mb-1">Password</label>
+              <label className="text-sm text-[#6B6B6B] block mb-1">Password</label>
               <input type="password" className="input" value={password} onChange={e => setPassword(e.target.value)} required placeholder="••••••••" />
             </div>
 
-            {error && <p className="text-red-400 text-sm">{error}</p>}
+            {error && <p className="text-[#EF4444] text-sm">{error}</p>}
 
             <button type="submit" disabled={loading} className="btn-primary w-full">
               {loading ? 'Signing in…' : 'Sign In'}
@@ -79,9 +79,9 @@ export default function Login() {
           </form>
         </div>
 
-        <p className="text-center text-gray-500 text-sm mt-4">
+        <p className="text-center text-[#6B6B6B] text-sm mt-4">
           Don't have an account?{' '}
-          <Link to="/register" className="text-green-400 hover:text-green-300">Create one</Link>
+          <Link to="/register" className="text-[#1A1A1A] font-medium hover:text-[#6B6B6B] underline">Create one</Link>
         </p>
       </div>
     </div>

@@ -24,7 +24,7 @@ export default function MapView({ items, onItemClick }) {
       zoomControl: true
     });
 
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
       attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
       maxZoom: 19
     }).addTo(map);
@@ -32,13 +32,13 @@ export default function MapView({ items, onItemClick }) {
     // Custom icons
     const visitedIcon = L.divIcon({
       className: '',
-      html: '<div style="width:12px;height:12px;background:#22c55e;border-radius:50%;border:2px solid #16a34a;box-shadow:0 0 6px rgba(34,197,94,0.6)"></div>',
+      html: '<div style="width:12px;height:12px;background:#22c55e;border-radius:50%;border:2px solid #16a34a;box-shadow:0 0 6px rgba(34,197,94,0.4)"></div>',
       iconSize: [12, 12],
       iconAnchor: [6, 6]
     });
     const unvisitedIcon = L.divIcon({
       className: '',
-      html: '<div style="width:10px;height:10px;background:#374151;border-radius:50%;border:2px solid #4b5563"></div>',
+      html: '<div style="width:10px;height:10px;background:#D1D5DB;border-radius:50%;border:2px solid #9CA3AF"></div>',
       iconSize: [10, 10],
       iconAnchor: [5, 5]
     });
@@ -49,12 +49,12 @@ export default function MapView({ items, onItemClick }) {
       }).addTo(map);
 
       marker.bindPopup(`
-        <div style="font-family:sans-serif;min-width:140px">
-          <div style="font-weight:600;color:#fff;margin-bottom:4px">${item.name}</div>
-          ${item.city || item.country ? `<div style="font-size:12px;color:#9ca3af">${[item.city, item.country].filter(Boolean).join(', ')}</div>` : ''}
-          <div style="margin-top:6px;font-size:12px;color:${item.visited ? '#22c55e' : '#6b7280'}">${item.visited ? '✓ Visited' : 'Not visited'}</div>
+        <div style="font-family:'Inter',sans-serif;min-width:140px">
+          <div style="font-weight:600;color:#1A1A1A;margin-bottom:4px">${item.name}</div>
+          ${item.city || item.country ? `<div style="font-size:12px;color:#6B6B6B">${[item.city, item.country].filter(Boolean).join(', ')}</div>` : ''}
+          <div style="margin-top:6px;font-size:12px;color:${item.visited ? '#22c55e' : '#6B6B6B'}">${item.visited ? '✓ Visited' : 'Not visited'}</div>
         </div>
-      `, { className: 'dark-popup' });
+      `, { className: 'light-popup' });
 
       marker.on('click', () => onItemClick && onItemClick(item));
     });
@@ -78,18 +78,19 @@ export default function MapView({ items, onItemClick }) {
   return (
     <>
       <style>{`
-        .dark-popup .leaflet-popup-content-wrapper {
-          background: #1a1b4b;
-          border: 1px solid #2027f5;
-          color: white;
+        .light-popup .leaflet-popup-content-wrapper {
+          background: #FFFFFF;
+          border: 1px solid #E5E5E5;
+          color: #1A1A1A;
           border-radius: 8px;
+          box-shadow: 0 1px 3px rgba(0,0,0,0.08);
         }
-        .dark-popup .leaflet-popup-tip {
-          background: #1a1b4b;
+        .light-popup .leaflet-popup-tip {
+          background: #FFFFFF;
         }
       `}</style>
-      <div ref={mapRef} className="w-full rounded-xl overflow-hidden" style={{ height: '500px' }} />
-      <p className="text-xs text-gray-500 mt-2 text-center">
+      <div ref={mapRef} className="w-full rounded-lg overflow-hidden border border-[#E5E5E5]" style={{ height: '500px' }} />
+      <p className="text-xs text-[#6B6B6B] mt-2 text-center">
         Green pins = visited • Grey pins = not visited • Click a pin to log a visit
       </p>
     </>

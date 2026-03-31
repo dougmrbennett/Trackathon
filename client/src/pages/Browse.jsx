@@ -51,8 +51,8 @@ export default function Browse() {
     <div>
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h1 className="text-2xl font-bold text-white">Browse Lists</h1>
-          <p className="text-gray-400 text-sm mt-0.5">Explore AI-generated tracking lists from the community</p>
+          <h1 className="text-2xl font-bold text-[#1A1A1A]">Browse Lists</h1>
+          <p className="text-[#6B6B6B] text-sm mt-0.5">Explore AI-generated tracking lists from the community</p>
         </div>
         {user && (
           <Link to="/new" className="btn-primary flex items-center gap-2">
@@ -88,8 +88,8 @@ export default function Browse() {
             onClick={() => setCategory(cat.value)}
             className={`px-3 py-1.5 rounded-full text-sm font-medium transition-colors border ${
               category === cat.value
-                ? 'bg-green-500 border-green-500 text-white'
-                : 'bg-navy-900 border-navy-700 text-gray-400 hover:text-white hover:border-navy-500'
+                ? 'bg-black border-black text-white'
+                : 'bg-white border-[#E5E5E5] text-[#6B6B6B] hover:text-[#1A1A1A] hover:border-[#1A1A1A]'
             }`}
           >
             {cat.label}
@@ -100,13 +100,13 @@ export default function Browse() {
       {/* Grid */}
       {loading ? (
         <div className="flex items-center justify-center py-16">
-          <div className="w-8 h-8 border-4 border-navy-700 border-t-green-500 rounded-full animate-spin" />
+          <div className="w-8 h-8 border-4 border-[#E5E5E5] border-t-black rounded-full animate-spin" />
         </div>
       ) : lists.length === 0 ? (
         <div className="text-center py-16">
           <div className="text-5xl mb-3">🔍</div>
-          <h2 className="text-lg font-semibold text-white mb-1">No lists found</h2>
-          <p className="text-gray-400 text-sm mb-4">Try adjusting your search or create a new list.</p>
+          <h2 className="text-lg font-semibold text-[#1A1A1A] mb-1">No lists found</h2>
+          <p className="text-[#6B6B6B] text-sm mb-4">Try adjusting your search or create a new list.</p>
           {user && <Link to="/new" className="btn-primary">Create with AI</Link>}
         </div>
       ) : (
@@ -125,18 +125,18 @@ function MasterListCard({ list, onTrack }) {
     <div className="card flex flex-col gap-3">
       <div className="flex items-start justify-between gap-2">
         <CategoryBadge category={list.category} />
-        <span className="text-xs text-gray-500 flex-shrink-0">{list.item_count} items</span>
+        <span className="text-xs text-[#6B6B6B] flex-shrink-0">{list.item_count} items</span>
       </div>
 
       <div>
-        <h3 className="font-semibold text-white leading-tight">{list.name}</h3>
+        <h3 className="font-semibold text-[#1A1A1A] leading-tight">{list.name}</h3>
         {list.description && (
-          <p className="text-sm text-gray-400 mt-1 line-clamp-2">{list.description}</p>
+          <p className="text-sm text-[#6B6B6B] mt-1 line-clamp-2">{list.description}</p>
         )}
       </div>
 
-      <div className="flex items-center justify-between mt-auto pt-2 border-t border-navy-700">
-        <div className="text-xs text-gray-500">
+      <div className="flex items-center justify-between mt-auto pt-2 border-t border-[#E5E5E5]">
+        <div className="text-xs text-[#6B6B6B]">
           {list.tracker_count > 0 ? `${list.tracker_count} tracking` : 'Be the first!'}
         </div>
         <button onClick={(e) => onTrack(list.id, e)} className="btn-primary text-sm py-1.5 px-3">

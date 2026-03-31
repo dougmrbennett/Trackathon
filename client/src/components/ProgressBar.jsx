@@ -5,9 +5,9 @@ export default function ProgressBar({ visited, total, showLabel = true }) {
   return (
     <div>
       {showLabel && (
-        <div className="flex justify-between text-xs text-gray-400 mb-1">
+        <div className="flex justify-between text-xs text-[#6B6B6B] mb-1">
           <span>{visited} of {total} completed</span>
-          <span className="text-green-400 font-semibold">{pct}%</span>
+          <span className="text-[#22C55E] font-semibold">{pct}%</span>
         </div>
       )}
       <div className="progress-bar">
