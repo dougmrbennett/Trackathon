@@ -19,4 +19,13 @@ db.pragma('foreign_keys = ON');
 const schema = fs.readFileSync(SCHEMA_PATH, 'utf8');
 db.exec(schema);
 
+// Migrations: add columns that may not exist in older databases
+const migrations = [
+  'ALTER TABLE master_list_items ADD COLUMN geo_type TEXT',
+  'ALTER TABLE master_list_items ADD COLUMN geo_id TEXT',
+];
+for (const sql of migrations) {
+  try { db.exec(sql); } catch (_) { /* column already exists, safe to ignore */ }
+}
+
 module.exports = db;
