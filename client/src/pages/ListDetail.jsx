@@ -30,7 +30,10 @@ export default function ListDetail() {
       .catch(() => { setLoading(false); navigate('/dashboard'); });
   }, [id]);
 
-  const hasMapData = list?.items?.some(item => item.lat && item.lng);
+  const GEO_BORDER_TYPES = new Set(['country', 'state', 'province', 'region']);
+  const hasMapData = list?.items?.some(item =>
+    (item.lat && item.lng) || GEO_BORDER_TYPES.has(item.geo_type)
+  );
 
   const filteredItems = list?.items?.filter(item => {
     const matchSearch = !search || item.name.toLowerCase().includes(search.toLowerCase()) ||

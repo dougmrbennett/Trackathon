@@ -25,6 +25,7 @@ CREATE TABLE IF NOT EXISTS master_list_items (
   lng REAL,
   country TEXT,
   city TEXT,
+  geo_type TEXT,
   tags TEXT DEFAULT '[]'
 );
 

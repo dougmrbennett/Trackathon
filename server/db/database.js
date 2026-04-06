@@ -19,4 +19,11 @@ db.pragma('foreign_keys = ON');
 const schema = fs.readFileSync(SCHEMA_PATH, 'utf8');
 db.exec(schema);
 
+// Migrations for columns added after initial schema
+try {
+  db.exec("ALTER TABLE master_list_items ADD COLUMN geo_type TEXT");
+} catch (e) {
+  // Column already exists, ignore
+}
+
 module.exports = db;

@@ -114,7 +114,7 @@ router.post('/generate', requireAuth, async (req, res) => {
     const masterListId = listResult.lastInsertRowid;
 
     const insertItem = db.prepare(
-      'INSERT INTO master_list_items (master_list_id, name, lat, lng, country, city, tags) VALUES (?, ?, ?, ?, ?, ?, ?)'
+      'INSERT INTO master_list_items (master_list_id, name, lat, lng, country, city, geo_type, tags) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
     );
 
     const insertMany = db.transaction((items) => {
@@ -126,6 +126,7 @@ router.post('/generate', requireAuth, async (req, res) => {
           item.lng ?? null,
           item.country ?? null,
           item.city ?? null,
+          item.geo_type ?? null,
           JSON.stringify(item.tags || [])
         );
       }
